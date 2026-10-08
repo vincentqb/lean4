@@ -95,27 +95,33 @@ partial def S (x : FVarId) (info : CtorInfo) (c : Code .impure) : ReuseM (Code .
   else
     return c
 where
-  go (w : FVarId) (c : Code .impure) : ReuseM (Code .impure × Bool) := do
+  /--
+  `consumers` contains the join points in scope that reuse `w` or jump to one that does. A path may
+  reuse `w` only once, so an allocation becomes a `reuse` only if no code after it jumps to one of
+  them.
+  -/
+  go (w : FVarId) (c : Code .impure) (consumers : FVarIdSet := {}) :
+      ReuseM (Code .impure × Bool) := do
     let goK (k : Code .impure) : ReuseM (Code .impure × Bool) := do
-      let (k, changed) ← go w k
+      let (k, changed) ← go w k consumers
       return (c.updateCont! k, changed)
     match c with
     | .let decl@{ value := .ctor info' ys _, .. } k =>
-      if ← mayReuse info info' then
+      if (← mayReuse info info') && (consumers.isEmpty || !k.dependsOn consumers) then
         let updateNecessary := info.cidx != info'.cidx
         let code := .let (← decl.update decl.type (.reuse w info' updateNecessary ys)) k
         return (code, true)
       else
         goK k
     | .jp decl k =>
-      let (value, changed) ← go w decl.value
-      if changed then
-        return (c.updateFun! (← decl.updateValue value) k, changed)
-      else
-        goK k
+      let (value, changed) ← go w decl.value consumers
+      let consumers :=
+        if changed || value.dependsOn consumers then consumers.insert decl.fvarId else consumers
+      let (k, changedK) ← go w k consumers
+      return (c.updateFun! (← decl.updateValue value) k, changed || changedK)
     | .cases cs =>
       let result ← cs.alts.mapM fun alt => do
-        let (altCode, changed) ← go w alt.getCode
+        let (altCode, changed) ← go w alt.getCode consumers
         return (alt.updateCode altCode, changed)
       let (alts, altsChanged) := result.unzip
       return (c.updateAlts! alts, altsChanged.any id)
