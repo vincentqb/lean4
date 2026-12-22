@@ -821,6 +821,8 @@ previously fixed value eligible for propositional rewriting. A stable telescope 
 For a matcher, first try definitional reduction, then its congruence equations using local
 hypotheses to discharge branch conditions. Definitional reduction is not tried if
 `skipMatcherReduction` holds. Other expressions use the default traversal.
+A matcher whose congruence equations cannot be generated, such as a `match` on an array literal
+(#9846), is left unchanged, as `splitMatch?` leaves a `match` whose splitter cannot be generated.
 Since matcher rewriting can use hypotheses introduced under binders, callers with
 `contextual := false` must set `wellBehavedDischarge := false` to isolate cached results by scope.
 -/
@@ -836,7 +838,7 @@ partial def simpEqn : Simp.Simproc := fun e => do
     unless (← skipMatcherReduction app) do
       if let some e' ← reduceRecMatcher? e then
         return .visit { expr := e' }
-    if let some r ← rwMatcherApp? e then
+    if let some (some r) ← (observing? (rwMatcherApp? e) : MetaM _) then
       return .visit r
   return .continue
 
