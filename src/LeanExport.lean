@@ -6,14 +6,8 @@ Authors: Henrik Böving
 import LeanExport.Basic
 import LeanExport.Parse
 
-open Lean LeanExport
-
-def main (args : List String) : IO Unit := do
-  initSearchPath (← findSysroot)
-  let (opts, args) := args.partition (fun s => s.startsWith "--" && s.length ≥ 3)
-  let (imports, constants) := args.span (· != "--")
-  let imports := imports.toArray.map fun mod => { module := Syntax.decodeNameLit ("`" ++ mod) |>.get! }
-  let env ← importModules imports {}
-  let constants? := constants.tail?.map fun cs =>
-    cs.map fun c => Syntax.decodeNameLit ("`" ++ c) |>.get!
-  dumpEnv env constants? opts
+/-!
+The root of the `LeanExport` library. `libLeanExport.a` is on the static link line of every
+executable (`LEANC_STATIC_LINKER_FLAGS`), so it must not define `main`: an executable whose root
+defines none would link that one. The `leanexport` executable is `LeanExportMain`.
+-/

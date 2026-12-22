@@ -917,7 +917,7 @@ set(
   LeanIR
 )
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Emscripten")
-  list(APPEND STDLIBS Lake LeanChecker)
+  list(APPEND STDLIBS Lake LeanChecker LeanExportMain)
 endif()
 
 add_custom_target(

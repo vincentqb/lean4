@@ -8,7 +8,7 @@
 name = "lean4"
 bootstrap = true
 
-defaultTargets = ["Init", "Std", "Lean", "LeanExport", "Lake", "LakeMain", "LeanIR", "Leanc", "LeanChecker"]
+defaultTargets = ["Init", "Std", "Lean", "LeanExport", "LeanExportMain", "Lake", "LakeMain", "LeanIR", "Leanc", "LeanChecker"]
 
 # Have Lake use CMake's build type (e.g., `Release`, `Debug`) where possible
 buildType = "${CMAKE_BUILD_TYPE_TOML}"
@@ -84,6 +84,12 @@ name = "LeanExport"
 globs = ["LeanExport.*"]
 # `Lake` links the parser into `libLake_shared`, so the export facet is required as well
 defaultFacets = ["static", "static.export"]
+
+# The root of `leanexport`, kept out of `LeanExport`: `libLeanExport.a` is on the static link line
+# of every executable, where a `main` would stand in for a root's missing one.
+[[lean_lib]]
+name = "LeanExportMain"
+defaultFacets = ["static"]
 
 [[lean_lib]]
 name = "Lake"

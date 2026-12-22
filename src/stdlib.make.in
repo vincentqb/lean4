@@ -59,7 +59,7 @@ ifeq "${STAGE}" "0"
 endif
 
 # These can be phony since the inner Makefile/Lake will have the correct dependencies and avoid rebuilds
-.PHONY: Init Std Lean leanshared Lake libLake_shared lake lean LeanChecker leanchecker leanchecker-paranoid LeanIR LeanExport leanexport
+.PHONY: Init Std Lean leanshared Lake libLake_shared lake lean LeanChecker leanchecker leanchecker-paranoid LeanIR LeanExport LeanExportMain leanexport
 
 ifeq "${USE_LAKE}" "ON"
 
@@ -67,7 +67,7 @@ ifeq "${USE_LAKE}" "ON"
 Init:
 	LAKE_INADVISABLY_NO_SANDBOX=1 LEAN_GITHASH=${LAKE_LEAN_GITHASH} ${PREV_STAGE}/bin/lake build -f ${CMAKE_BINARY_DIR}/lakefile.toml ${LEAN_EXTRA_LAKE_OPTS} $(LAKE_EXTRA_ARGS)
 
-Std Lean LeanExport Lake Leanc LeanChecker LeanIR: Init
+Std Lean LeanExport LeanExportMain Lake Leanc LeanChecker LeanIR: Init
 
 else
 
@@ -91,6 +91,9 @@ endif
 
 LeanExport: Lean
 	+"${LEAN_BIN}/leanmake" lib lib.export PKG=LeanExport $(LEANMAKE_OPTS) OUT="$(OUTARC)" LIB_OUT="$(OUTARC)" TEMP_OUT="${LIB}/temp" OLEAN_OUT="$(OUTARC)"
+
+LeanExportMain: LeanExport
+	+"${LEAN_BIN}/leanmake" lib PKG=LeanExportMain $(LEANMAKE_OPTS) OUT="$(OUTARC)" LIB_OUT="$(OUTARC)" TEMP_OUT="${LIB}/temp" OLEAN_OUT="$(OUTARC)"
 
 Lake: LeanExport
 # lake is in its own subdirectory, so must adjust relative paths...
@@ -119,7 +122,7 @@ $(OUTBIN)/leanc$(EXE): $(OUTARC)/libLeanc.a.trace
 $(OUTBIN)/leanir$(EXE): $(OUTARC)/libLeanIR.a.trace
 $(OUTBIN)/leanchecker$(EXE): $(OUTARC)/libLeanChecker.a.trace
 $(OUTBIN)/leanchecker-paranoid$(EXE): $(OUTARC)/libLeanChecker.a.trace ${LIB}/lean/libInit.a.trace ${LIB}/lean/libStd.a.trace ${LIB}/lean/libLean.a.trace ${LIB}/lean/libLake.a.trace
-$(OUTBIN)/leanexport$(EXE): $(OUTARC)/libLeanExport.a.trace
+$(OUTBIN)/leanexport$(EXE): $(OUTARC)/libLeanExportMain.a.trace $(OUTARC)/libLeanExport.a.trace
 endif
 
 # we specify the precise file names here to avoid rebuilds
@@ -229,9 +232,9 @@ $(OUTBIN)/leanir$(EXE): $(OUTARC)/libLeanIR.a $(OUTARC)/libinitialize_minimal_sh
 
 leanir: $(OUTBIN)/leanir$(EXE)
 
-$(OUTBIN)/leanexport$(EXE): $(OUTARC)/libLeanExport.a
+$(OUTBIN)/leanexport$(EXE): $(OUTARC)/libLeanExportMain.a $(OUTARC)/libLeanExport.a
 	$(link-preamble)
-	$(LEANC_SH) $< ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEAN_EXE_LINKER_FLAGS} ${LEANC_OPTS} -o $@
+	$(LEANC_SH) $< $(OUTARC)/libLeanExport.a ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEAN_EXE_LINKER_FLAGS} ${LEANC_OPTS} -o $@
 
 leanexport: $(OUTBIN)/leanexport$(EXE)
 

@@ -1,0 +1,9 @@
+name = "test"
+
+[[lean_exe]]
+name = "privmain"
+root = "PrivMain"
+
+[[lean_exe]]
+name = "pubmain"
+root = "PubMain"
