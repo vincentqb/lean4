@@ -33,7 +33,7 @@ public instance : LE ByteArray :=
 public theorem data_lt_data {a b : ByteArray} : a.data < b.data ↔ a < b :=
   Iff.rfl
 
-@[extern "lean_byte_array_dec_lt"]
+@[extern "lean_byte_array_dec_lt", expose]
 public protected def decidableLT (a b : @& ByteArray) : Decidable (a < b) :=
   decidable_of_iff _ data_lt_data
 
