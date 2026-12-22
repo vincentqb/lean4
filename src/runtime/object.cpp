@@ -613,10 +613,11 @@ static obj_res mark_persistent_shared_fn(obj_arg o) {
    range, so that adjustments other threads have in flight cannot move it back out of the range. */
 #define LEAN_RC_FROZEN (INT_MIN + 0x08000000)
 
-/* Stops reference counting of `o`, which no other thread uses. Returns false if that was already
-   the case. */
+/* Stops reference counting of `o` unless other threads may use it. Returns false if `o` is already
+   persistent or may be used by other threads, so that the walk skips it: all that a thread-shared
+   object reaches is thread-shared or persistent as well. */
 static bool zero_rc(object * o) {
-    if (!lean_has_rc(o))
+    if (!is_unshared(o))
         return false;
     lean_internal_set_rc(o, 0);
     return true;
@@ -719,8 +720,10 @@ static void mark_persistent_core(object * o) {
     }
 }
 
-/* Marks all that `o` reaches as persistent. The caller ensures that no other thread uses these
-   objects. */
+/* Marks all that `o` reaches as persistent, except objects that other threads may use, which keep
+   their counts, as does all they reach (`lean_mark_persistent_shared` freezes them instead). The
+   runtime calls this on the results of module initialization, which may already be shared with a
+   task in the frontend. */
 extern "C" LEAN_EXPORT void lean_mark_persistent(object * o) {
     mark_persistent_core<false>(o);
 }
