@@ -118,6 +118,17 @@ abbrev BoxM := ReaderT Ctx StateRefT State CompilerM
 @[inline]
 def getResultType : BoxM Expr := return (← read).currDeclResultType
 
+/--
+Returns the signature of `f`, which the code calls. Throws an error if there is none, as when `f`
+has no executable code, e.g. an auto-generated `SizeOf` instance or a definition that the kernel
+rejected.
+-/
+def getCalleeSignature (f : Name) : BoxM (Signature .impure) := do
+  let some sig ← getImpureSignature? f
+    | throwError "depends on declaration '{f}', which has no executable code; \
+        consider marking definition as 'noncomputable'"
+  return sig
+
 def typesEqvForBoxing (t₁ t₂ : Expr) : Bool :=
   (t₁.isScalar == t₂.isScalar) && (!t₁.isScalar || t₁ == t₂)
 
@@ -298,7 +309,7 @@ where
   tryCorrectLetDeclType (currentType : Expr) (value : LetValue .impure) : BoxM Expr := do
     match value with
     | .fap f .. =>
-      let some sig ← getImpureSignature? f | unreachable!
+      let sig ← getCalleeSignature f
       return sig.type
     | .pap .. => return object
     | .uproj .. => return usize
@@ -333,12 +344,12 @@ where
         let decl ← decl.updateValue (decl.value.updateArgs! args)
         return code.updateLet! decl k
     | .fap f args =>
-      let some sig ← getImpureSignature? f | unreachable!
+      let sig ← getCalleeSignature f
       castArgsIfNeeded args sig.params fun args => do
         let decl ← decl.updateValue (decl.value.updateArgs! args)
         castResultIfNeeded code decl sig.type k
     | .pap f args =>
-      let some sig ← getImpureSignature? f | unreachable!
+      let sig ← getCalleeSignature f
       let f := if ← requiresBoxedVersion sig then mkBoxedName f else f
       boxArgsIfNeeded args fun args => do
         let decl ← decl.updateValue (decl.value.updatePap! f args)
