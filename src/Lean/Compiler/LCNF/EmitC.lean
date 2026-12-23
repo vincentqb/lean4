@@ -1138,6 +1138,10 @@ where
       emitLn <| "    return " ++ leanMainFn ++ "(in);"
     else
       emitLn <| "    return " ++ leanMainFn ++ "();"
+    -- The runtime initializer of a module leaves out its `meta` declarations and its `meta` imports,
+    -- which a `meta` `main` may use; the initializer of all phases runs them too.
+    let initPhases : IRPhases :=
+      if env.header.isModule && !isMarkedMeta env decl.name then .runtime else .all
     emitLns [
       "}",
       "int main(int argc, char ** argv) {",
@@ -1147,7 +1151,7 @@ where
       "#endif",
       "  lean_object* res;",
       "  argv = lean_setup_args(argc, argv);",
-      s!"  res = {← getModInitFn (phases := if env.header.isModule then .runtime else .all)}(1 /* builtin */);",
+      s!"  res = {← getModInitFn (phases := initPhases)}(1 /* builtin */);",
       "  lean_io_mark_end_initialization();",
       "  if (lean_io_result_is_ok(res)) {",
       "    lean_dec_ref(res);",
