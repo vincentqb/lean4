@@ -539,6 +539,13 @@ def fetchImportInfo
             system; consider adding `module` to the start of this file"
     let n := mods.size
     if h : n = 0 then
+      -- Lean finds the `.olean` of a built executable's root on the `LEAN_PATH`,
+      -- but such an import would have no job, so the importer would not be rebuilt
+      -- when the root changes.
+      if let some root := (← getWorkspace).findTargetModule? imp.module then
+        logError s!"{fileName}: cannot import `{imp.module}`, the root of the executable \
+          `{root.lib.name}`, because no library includes it; add it to a `lean_lib` to import it"
+        return .error
       return s
     else if n = 1 then -- common fast path
       let mod := mods[0]

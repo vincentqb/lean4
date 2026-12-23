@@ -1,0 +1,12 @@
+name = "test"
+
+[[lean_lib]]
+name = "Lib"
+globs = ["Lib.+"]
+
+[[lean_lib]]
+name = "Main"
+
+[[lean_exe]]
+name = "app"
+root = "Main"
