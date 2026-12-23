@@ -56,6 +56,7 @@ inline bool is_external(object * o) { return lean_is_external(o); }
 inline bool is_ref(object * o) { return lean_is_ref(o); }
 
 inline void mark_persistent(object * o) { return lean_mark_persistent(o); }
+void mark_persistent_unshared(object * o);
 
 inline unsigned obj_tag(b_obj_arg o) { return lean_obj_tag(o); }
 

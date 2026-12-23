@@ -593,8 +593,8 @@ extern "C" LEAN_EXPORT b_obj_res lean_thunk_get_core(b_obj_arg t) {
 extern "C" void lean_mark_persistent(object * o);
 extern "C" void lean_mark_persistent_shared(object * o);
 
-static obj_res mark_persistent_fn(obj_arg o) {
-    lean_mark_persistent(o);
+static obj_res mark_persistent_unshared_fn(obj_arg o) {
+    mark_persistent_unshared(o);
     return lean_box(0);
 }
 
@@ -609,7 +609,7 @@ static obj_res mark_persistent_shared_fn(obj_arg o) {
 #endif
 #endif
 
-/* Count that `lean_mark_persistent_shared` gives to thread-shared objects: the middle of the sticky
+/* Count that `lean_mark_persistent` gives to thread-shared objects: the middle of the sticky
    range, so that adjustments other threads have in flight cannot move it back out of the range. */
 #define LEAN_RC_FROZEN (INT_MIN + 0x08000000)
 
@@ -672,7 +672,7 @@ static void mark_persistent_core(object * o) {
                 case LeanString:
                     break;
                 case LeanExternal: {
-                    object * fn = lean_alloc_closure(SHARED ? (void*)mark_persistent_shared_fn : (void*)mark_persistent_fn, 1, 0);
+                    object * fn = lean_alloc_closure(SHARED ? (void*)mark_persistent_shared_fn : (void*)mark_persistent_unshared_fn, 1, 0);
                     lean_to_external(o)->m_class->m_foreach(lean_to_external(o)->m_data, fn);
                     lean_dec(fn);
                     break;
@@ -719,19 +719,29 @@ static void mark_persistent_core(object * o) {
     }
 }
 
-/* Marks all that `o` reaches as persistent. The caller ensures that no other thread uses these
-   objects. */
+/* Marks all that `o` reaches as persistent. Other threads may use the objects: objects they share
+   get a frozen count instead of 0, so that they are never freed and no longer counted, but
+   `lean_is_persistent` does not report them, and later reference count operations on them stay out
+   of line. The contents of thread-shared references and the closures of thread-shared thunks, which
+   other threads may replace and free, are left as they are.
+
+   The runtime calls this on the value of every `[init]` declaration and closed term, which a task
+   may already share. Storing 0 into a thread-shared count would race that task's updates, and
+   leaving the count as it is would not do either: the initialization code then drops the
+   initializer's result, which held the reference that the global variable takes over uncounted. */
 extern "C" LEAN_EXPORT void lean_mark_persistent(object * o) {
-    mark_persistent_core<false>(o);
+    mark_persistent_core<true>(o);
 }
 
-/* Like `lean_mark_persistent`, but other threads may use the objects. Objects they share get a
-   frozen count instead of 0: they are never freed and no longer counted, but `lean_is_persistent`
-   does not report them, and later reference count operations on them stay out of line. The
-   contents of thread-shared references and the closures of thread-shared thunks, which other threads
-   may replace and free, are left as they are. */
+/* The same as `lean_mark_persistent`. */
 extern "C" LEAN_EXPORT void lean_mark_persistent_shared(object * o) {
     mark_persistent_core<true>(o);
+}
+
+/* Gives all that `o` reaches the count 0, so that `lean_is_persistent` reports all of it. The caller
+   ensures that no other thread uses these objects (`Runtime.markPersistentUnshared`). */
+void mark_persistent_unshared(object * o) {
+    mark_persistent_core<false>(o);
 }
 
 // =======================================

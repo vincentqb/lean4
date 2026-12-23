@@ -1711,7 +1711,7 @@ extern "C" LEAN_EXPORT obj_res lean_runtime_mark_persistent(obj_arg a) {
 }
 
 extern "C" LEAN_EXPORT obj_res lean_runtime_mark_persistent_unshared(obj_arg a) {
-    lean_mark_persistent(a);
+    mark_persistent_unshared(a);
     return a;
 }
 
